@@ -33,6 +33,3 @@ hickory-resolver = { version = "0.26.0", features = [
 ] }
 uuid = { version = "1.23.1", features = ["v4", "fast-rng"] }
 tracing-forest = { version = "0.3.1", features = ["full"] }
-
-[dev-dependencies]
-rcgen = "0.14.7"
