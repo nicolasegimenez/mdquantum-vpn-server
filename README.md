@@ -1,47 +1,47 @@
 # FTLS Server
 
-Servidor Rust que acepta conexiones FTLS sobre TLS y retransmite conexiones TCP hacia destinos solicitados por el
-cliente. El binario generado se llama `server`; el cliente SOCKS5 de referencia está en el repositorio hermano
-`vpn-client` y se ejecuta por separado.
+A Rust server that accepts FTLS connections over TLS and relays TCP connections to destinations requested by the
+client. The generated binary is named `server`; the reference SOCKS5 client is in the sibling `vpn-client`
+repository and runs separately.
 
 > [!WARNING]
-> **Esta versión no está lista para exponerse a Internet ni para producción con clientes no confiables.** El servidor
-> no autentica ni autoriza clientes y permite solicitar conexiones TCP a destinos arbitrarios. Además, el handshake
-> TLS se espera dentro del bucle de aceptación, sin plazo límite ni límite de conexiones del lado servidor. Un cliente
-> no confiable puede usarlo como proxy abierto o afectar la disponibilidad. Consulta [Seguridad y preparación para
-> producción](#seguridad-y-preparación-para-producción) antes de desplegarlo.
+> **This version is not ready to be exposed to the Internet or used in production with untrusted clients.** The server
+> does not authenticate or authorize clients and allows them to request TCP connections to arbitrary destinations.
+> In addition, the TLS handshake is awaited inside the accept loop, with no timeout or server-side connection limit.
+> An untrusted client could use it as an open proxy or affect availability. Read [Security and production
+> readiness](#security-and-production-readiness) before deploying it.
 
-## Estado y alcance
+## Status and scope
 
-El alcance documentado en esta versión es:
+The documented scope of this version is:
 
-- **Transporte SOCKS:** acepta una petición de destino y retransmite TCP. Los nombres se resuelven en el servidor y
-  actualmente se selecciona una dirección IPv4. El cliente de referencia implementa SOCKS5 `CONNECT` sin
-  autenticación; no implementa `BIND` ni `UDP ASSOCIATE`.
-- **Transporte IP/TUN:** existe una ruta experimental en el servidor, pero no se debe considerar un VPN IP completo ni
-  apto para producción. Depende de Linux (`/proc/sys/net/ipv4/ip_forward`), requiere privilegios para crear TUN y no
-  configura por sí sola las rutas, NAT ni reglas de firewall del host.
-- **Cifrado:** TLS protege el tramo cliente-servidor. No cifra automáticamente el tráfico desde el servidor hasta el
-  destino; esa protección depende del protocolo de aplicación utilizado (por ejemplo, HTTPS).
-- **Interoperabilidad:** cliente y servidor usan `ftls-lib` desde Git. Mantén sincronizados y validados los dos
-  proyectos al publicar una versión.
+- **SOCKS transport:** accepts a destination request and relays TCP. Hostnames are resolved on the server, which
+  currently selects an IPv4 address. The reference client implements unauthenticated SOCKS5 `CONNECT`; it does not
+  implement `BIND` or `UDP ASSOCIATE`.
+- **IP/TUN transport:** an experimental path exists in the server, but it should not be considered a complete IP VPN
+  or production-ready. It depends on Linux (`/proc/sys/net/ipv4/ip_forward`), requires privileges to create a TUN
+  device, and does not configure host routes, NAT, or firewall rules by itself.
+- **Encryption:** TLS protects the client-to-server connection. It does not automatically encrypt traffic from the
+  server to the destination; that protection depends on the application protocol in use (for example, HTTPS).
+- **Interoperability:** the client and server use `ftls-lib` from Git. Keep both projects synchronized and validated
+  when publishing a release.
 
-No se declara aún una matriz de plataformas/arquitecturas ni una versión mínima de Rust (`rust-version`). Las
-instrucciones de despliegue de este documento asumen Linux y deben verificarse en el sistema operativo y arquitectura
-objetivo antes de distribuir un release.
+No platform/architecture support matrix or minimum Rust version (`rust-version`) has been declared yet. The deployment
+instructions in this document assume Linux and must be verified on the target operating system and architecture
+before distributing a release.
 
-## Requisitos
+## Requirements
 
-- Rust estable con soporte para la edición 2024 de Rust y Cargo.
-- `Cargo.lock` versionado junto con el código de release; contiene la resolución de crates y la revisión Git de
+- Stable Rust and Cargo with support for the Rust 2024 edition.
+- `Cargo.lock` checked in alongside the release source; it contains the crate resolution and the Git revision of
   `ftls-lib`.
-- Para ejecutar la prueba local: OpenSSL, Python 3 y `curl`.
-- Para producción: un certificado TLS válido para el nombre DNS publicado, almacenamiento protegido de la clave
-  privada, reglas de red explícitas y una forma de supervisar/reiniciar el proceso.
+- OpenSSL, Python 3, and `curl` to run the local test.
+- For production: a valid TLS certificate for the published DNS name, protected private-key storage, explicit network
+  rules, and a way to supervise and restart the process.
 
-## Compilar y validar
+## Build and validate
 
-Desde la raíz de este repositorio:
+From the root of this repository:
 
 ```sh
 cargo fmt --all -- --check
@@ -50,34 +50,34 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked --release
 ```
 
-El ejecutable se genera en `target/release/server` (o bajo el directorio configurado por `CARGO_TARGET_DIR`). Usa
-`--locked` en CI y releases para fallar si el manifiesto y `Cargo.lock` no coinciden. Verifica las pruebas y la
-compilación en cada plataforma destino; que compile en una máquina no certifica el resto de plataformas.
+The executable is generated at `target/release/server` (or under the directory configured by `CARGO_TARGET_DIR`). Use
+`--locked` in CI and releases so the build fails if the manifest and `Cargo.lock` do not match. Verify tests and builds
+on every target platform; compiling on one machine does not certify other platforms.
 
-Antes de publicar un artefacto, registra como mínimo la revisión del código, la revisión de `ftls-lib`, la versión de
-Rust, el target de compilación, el resultado de las pruebas, el hash SHA-256 del binario y un inventario de
-dependencias. No publiques claves, certificados privados ni datos de prueba sensibles en el artefacto o el repositorio.
+Before publishing an artifact, record at least the source revision, the `ftls-lib` revision, the Rust version, the
+build target, test results, the binary's SHA-256 hash, and a dependency inventory. Do not publish keys, private
+certificates, or sensitive test data in the artifact or repository.
 
-## Opciones de línea de comandos
+## Command-line options
 
-El servidor requiere los tres argumentos siguientes:
+The server requires the following three arguments:
 
-| Opción | Requerida | Descripción |
+| Option | Required | Description |
 | --- | --- | --- |
-| `--cert <RUTA>` | Sí | Certificado(s) PEM del servidor; incluye la cadena necesaria para los clientes. |
-| `--key <RUTA>` | Sí | Clave privada PEM correspondiente al certificado. |
-| `--server-addr <IP:PUERTO>` | Sí | Dirección local donde se abre el listener TCP/TLS. |
+| `--cert <PATH>` | Yes | Server certificate(s) in PEM format; include the chain required by clients. |
+| `--key <PATH>` | Yes | PEM private key corresponding to the certificate. |
+| `--server-addr <IP:PORT>` | Yes | Local address on which to open the TCP/TLS listener. |
 
-Ejecuta `./target/release/server --help` para confirmar las opciones del binario construido. No hay valores por
-defecto para estos argumentos.
+Run `./target/release/server --help` to confirm the options supported by the built binary. These arguments have no
+default values.
 
-## Prueba local de extremo a extremo
+## Local end-to-end test
 
-Esta prueba crea una CA y un certificado de servidor temporales, inicia un destino HTTP local, pasa la conexión por el
-servidor FTLS y comprueba la respuesta a través del proxy SOCKS5. **Es solo para desarrollo**, escucha únicamente en
-loopback y no sustituye la configuración de producción.
+This test creates a temporary CA and server certificate, starts a local HTTP destination, routes the connection
+through the FTLS server, and checks the response through the SOCKS5 proxy. **This is for development only**; it listens
+only on loopback and is not a substitute for production configuration.
 
-### 1. Crear archivos temporales
+### 1. Create temporary files
 
 ```sh
 mkdir -p /tmp/ftls-test/www
@@ -105,17 +105,17 @@ openssl x509 -req -in /tmp/ftls-test/server.csr \
   -days 1 -sha256 -copy_extensions copy
 ```
 
-### 2. Iniciar un destino HTTP de prueba
+### 2. Start a test HTTP destination
 
-En una terminal:
+In one terminal:
 
 ```sh
 python3 -m http.server 18080 --bind 127.0.0.1 --directory /tmp/ftls-test/www
 ```
 
-### 3. Iniciar el servidor FTLS
+### 3. Start the FTLS server
 
-Desde este repositorio, en otra terminal:
+From this repository, in another terminal:
 
 ```sh
 RUST_LOG=info cargo run -- --cert /tmp/ftls-test/server-cert.pem \
@@ -123,55 +123,54 @@ RUST_LOG=info cargo run -- --cert /tmp/ftls-test/server-cert.pem \
   --server-addr 127.0.0.1:18443
 ```
 
-### 4. Iniciar el cliente SOCKS5
+### 4. Start the SOCKS5 client
 
-Desde el repositorio `vpn-client`, en otra terminal:
+From the `vpn-client` repository, in another terminal:
 
 ```sh
 RUST_LOG=info cargo run -- --server-domain localhost --server-port 18443 \
   --server-cert /tmp/ftls-test/ca.pem --bind 127.0.0.1 --port 11080
 ```
 
-`--server-cert` en el cliente es un archivo PEM con las CA de confianza. Cuando se especifica, **reemplaza** la lista
-de raíces públicas incorporada; no se combina con ella.
+The client's `--server-cert` option takes a PEM file containing trusted CAs. When specified, it **replaces** the
+built-in public root list; it is not combined with it.
 
-### 5. Comprobar el túnel
+### 5. Verify the tunnel
 
-En una cuarta terminal:
+In a fourth terminal:
 
 ```sh
 curl --fail --show-error --verbose --max-time 10 \
   --socks5 127.0.0.1:11080 http://127.0.0.1:18080/
 ```
 
-El resultado esperado incluye `HTTP/1.0 200 OK` y el cuerpo `FTLS tunnel OK`. Detén los cuatro procesos al terminar.
-Si una prueba falla, confirma que los procesos estén activos, que los puertos no estén ocupados y que el certificado
-incluya `DNS:localhost` y esté firmado por la CA entregada al cliente.
+The expected result includes `HTTP/1.0 200 OK` and the body `FTLS tunnel OK`. Stop all four processes when finished.
+If the test fails, confirm that the processes are running, the ports are not already in use, and the certificate
+includes `DNS:localhost` and is signed by the CA provided to the client.
 
-## Despliegue de referencia en Linux
+## Linux deployment reference
 
-### Certificados y secretos
+### Certificates and secrets
 
-1. Publica el nombre DNS del servidor y emite un certificado de servidor con ese nombre en `subjectAltName`.
-2. Configura `--cert` con el certificado del servidor y los intermediarios necesarios en formato PEM; configura
-   `--key` con la clave privada correspondiente.
-3. En el cliente, usa las raíces públicas predeterminadas cuando el servidor tenga una cadena emitida por una CA
-   pública. Para una CA privada, proporciona su certificado raíz con `--server-cert` y verifica su huella por un canal
-   independiente.
-4. Protege la clave privada con permisos restringidos (por ejemplo, propietario de servicio y modo `0600`), evita
-   incluirla en imágenes públicas y define un proceso de renovación. El servidor carga el certificado al arrancar;
-   reinícialo tras renovarlo.
+1. Publish the server's DNS name and issue a server certificate with that name in `subjectAltName`.
+2. Set `--cert` to the server certificate and any required intermediate certificates in PEM format; set `--key` to
+   the corresponding private key.
+3. On the client, use the default public roots when the server's chain is issued by a public CA. For a private CA,
+   provide its root certificate with `--server-cert` and verify its fingerprint through an independent channel.
+4. Protect the private key with restrictive permissions (for example, owned by the service account and mode `0600`),
+   do not include it in public images, and define a renewal process. The server loads the certificate at startup;
+   restart it after renewal.
 
-### Construcción y arranque
+### Build and startup
 
-Construye en un entorno de release controlado:
+Build in a controlled release environment:
 
 ```sh
 cargo build --locked --release
 ```
 
-Instala el binario en una ruta administrada por el sistema y ejecútalo como usuario sin privilegios para el uso SOCKS
-(usa un puerto mayor a `1024`):
+Install the binary in a system-managed path and run it as an unprivileged user for SOCKS use (use a port above
+`1024`):
 
 ```sh
 RUST_LOG=info /opt/ftls-server/bin/server \
@@ -180,83 +179,83 @@ RUST_LOG=info /opt/ftls-server/bin/server \
   --server-addr 0.0.0.0:8443
 ```
 
-Sustituye `0.0.0.0` por la interfaz prevista si no se debe escuchar en todas las interfaces IPv4. Si hay un balanceador
-o proxy delante, debe operar como TCP/TLS passthrough: terminar TLS en el intermediario no es compatible con un
-servidor que espera recibir directamente el handshake TLS de FTLS.
+Replace `0.0.0.0` with the intended interface if the server should not listen on all IPv4 interfaces. If a load
+balancer or proxy is placed in front, it must operate as a TCP/TLS passthrough: terminating TLS at the intermediary
+is incompatible with a server that expects to receive the FTLS TLS handshake directly.
 
-Configura un supervisor (por ejemplo, `systemd`) para reiniciar ante fallos, arrancar con la configuración aprobada y
-mantener el proceso sin privilegios. El servicio SOCKS no necesita acceso a dispositivos TUN. El transporte IP/TUN es
-experimental y no debe habilitarse como servicio de producción con el ejemplo anterior.
+Configure a supervisor (for example, `systemd`) to restart the process after failures, start it with the approved
+configuration, and keep it unprivileged. The SOCKS service does not need access to TUN devices. IP/TUN transport is
+experimental and must not be enabled as a production service using the example above.
 
-### Red y operación
+### Networking and operations
 
-- No publiques el puerto del servidor en una red abierta. Hasta implementar autenticación y autorización propias,
-  limita la entrada mediante una red privada o una lista de IP de clientes en un firewall. Esto es mitigación de
-  exposición, no autenticación del protocolo.
-- Aplica también una política de **egress** en el host/red: el servidor acepta destinos TCP proporcionados por el
-  cliente y no contiene una allowlist de destinos. Restringe destinos y puertos a lo estrictamente necesario.
-- El cliente de referencia enlaza solo a `127.0.0.1` por defecto y rechaza direcciones no loopback porque no tiene
-  autenticación SOCKS. No cambies esa protección exponiendo el proxy a la LAN o a Internet; cualquier proceso local
-  puede usarlo.
-- El cliente admite hasta 128 conexiones SOCKS simultáneas y aplica un timeout de 30 segundos al handshake SOCKS y a
-  la conexión inicial con el servidor. Esos límites son del cliente; no constituyen límites de recursos del servidor.
-- Los logs van a la salida estándar/error del proceso. `RUST_LOG=info` habilita el nivel informativo del servidor;
-  `RUST_LOG=debug` puede aportar detalles durante el diagnóstico. Evita `trace` en producción: registra contenido de
-  paquetes TUN en la ruta IP experimental.
-- No hay endpoint de health/readiness ni exportación de métricas documentados. Un puerto TCP abierto solo prueba que
-  hay un listener, no que TLS, FTLS, DNS o el acceso al destino funcionen. Usa una comprobación sintética autorizada
-  extremo a extremo.
-- No se implementa drenaje elegante de conexiones ni recarga en caliente de certificados. Planifica los reinicios y
-  el impacto en conexiones activas.
+- Do not expose the server port to an open network. Until client authentication and authorization are implemented,
+  restrict inbound access through a private network or a client IP allowlist in a firewall. This mitigates exposure;
+  it is not protocol-level authentication.
+- Also apply an **egress** policy on the host/network: the server accepts TCP destinations supplied by the client and
+  has no destination allowlist. Restrict destinations and ports to only those required.
+- The reference client binds only to `127.0.0.1` by default and rejects non-loopback addresses because it has no SOCKS
+  authentication. Do not remove this protection by exposing the proxy to a LAN or the Internet; any local process
+  could use it.
+- The client supports up to 128 concurrent SOCKS connections and applies a 30-second timeout to the SOCKS handshake
+  and initial connection to the server. These are client-side limits; they do not limit server resources.
+- Logs are written to the process's standard output/error. `RUST_LOG=info` enables informational logging on the
+  server; `RUST_LOG=debug` may provide additional diagnostic details. Avoid `trace` in production: it logs TUN packet
+  contents on the experimental IP path.
+- No health/readiness endpoint or metrics export is documented. An open TCP port only proves that a listener exists;
+  it does not prove that TLS, FTLS, DNS, or destination access works. Use an authorized end-to-end synthetic check.
+- Graceful connection draining and hot certificate reload are not implemented. Plan for restarts and their impact on
+  active connections.
 
-## Seguridad y preparación para producción
+## Security and production readiness
 
-### Bloqueadores antes de una exposición a clientes no confiables
+### Blockers before exposing the service to untrusted clients
 
-No se debe considerar un release de producción pública hasta resolver, probar y documentar al menos lo siguiente:
+Do not consider this suitable for public production until at least the following items have been addressed, tested,
+and documented:
 
-1. **Autenticación/autorización de clientes:** hoy `with_no_client_auth()` acepta cualquier cliente TLS que llegue
-   con un handshake válido. El protocolo no exige una identidad de cliente.
-2. **Control de destinos y abuso:** el servidor conecta a destinos TCP arbitrarios, sin allowlist ni cuota. Añade
-   política de destinos/puertos, límites de ancho de banda/conexiones y controles contra abuso.
-3. **Disponibilidad:** el handshake TLS se espera secuencialmente en el bucle de `accept`, sin timeout. Un peer lento
-   puede bloquear la aceptación de conexiones posteriores. Añade timeout, admisión concurrente acotada y pruebas de
-   carga/DoS antes de Internet.
-4. **Ciclo de vida del servicio:** define apagado ordenado, drenaje, límites de recursos, health/readiness y métricas
-   o alertas que permitan operar y diagnosticar el servicio.
-5. **Validación del transporte IP:** documenta y prueba de forma independiente permisos, rutas, forwarding, NAT,
-   firewall, fugas y recuperación del estado del host; el código actual no configura una solución de red completa.
-6. **Pruebas de release:** ejecuta pruebas unitarias, integración cliente-servidor, TLS/certificados, destinos
-   permitidos y denegados, fallos DNS, límites de recursos y pruebas en cada target soportado.
+1. **Client authentication/authorization:** `with_no_client_auth()` currently accepts any TLS client that completes
+   a valid handshake. The protocol does not require a client identity.
+2. **Destination and abuse controls:** the server connects to arbitrary TCP destinations, without an allowlist or
+   quotas. Add destination/port policies, bandwidth/connection limits, and abuse controls.
+3. **Availability:** the TLS handshake is awaited sequentially in the `accept` loop, without a timeout. A slow peer can
+   block acceptance of subsequent connections. Add a timeout, bounded concurrent admission, and load/DoS testing
+   before exposing the service to the Internet.
+4. **Service lifecycle:** define graceful shutdown, draining, resource limits, health/readiness checks, and metrics or
+   alerts to operate and diagnose the service.
+5. **IP transport validation:** independently document and test permissions, routes, forwarding, NAT, firewall rules,
+   leak prevention, and recovery of host state; the current code does not configure a complete networking solution.
+6. **Release testing:** run unit tests, client-server integration tests, TLS/certificate tests, allowed and denied
+   destination tests, DNS failure tests, resource-limit tests, and tests on every supported target.
 
-TLS autentica el **servidor al cliente** mediante la validación del certificado; no equivale a autenticar al cliente.
-El cliente de referencia ofrece `X25519MLKEM768` primero, pero la negociación post-cuántica depende del grupo que
-realmente negocien ambos extremos. No anuncies protección post-cuántica garantizada sin comprobar la negociación en
-el servidor y el cliente de cada release.
+TLS authenticates the **server to the client** through certificate validation; this is not equivalent to client
+authentication. The reference client offers `X25519MLKEM768` first, but post-quantum negotiation depends on the group
+actually negotiated by both ends. Do not claim guaranteed post-quantum protection without verifying negotiation on
+both the server and client for each release.
 
-### Privacidad y tratamiento de datos
+### Privacy and data handling
 
-El operador del servidor puede observar las direcciones IP de clientes, destinos solicitados y metadatos de conexión;
-el DNS de nombres solicitado se resuelve en el servidor. El tráfico entre el servidor y el destino no está cifrado por
-FTLS, salvo que el protocolo de destino lo cifre. Define retención mínima de logs, controles de acceso, respuesta a
-incidentes y avisos de privacidad antes de operar el servicio.
+The server operator can observe client IP addresses, requested destinations, and connection metadata; requested
+hostnames are resolved on the server. FTLS does not encrypt traffic between the server and the destination unless the
+destination protocol does so. Define minimal log retention, access controls, incident response, and privacy notices
+before operating the service.
 
-## Checklist de release
+## Release checklist
 
-- [ ] Confirmar que `Cargo.lock` está versionado y que `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings` y `cargo build --locked --release` pasan en CI.
-- [ ] Fijar y probar la versión/toolchain de Rust y todos los targets realmente soportados; declarar `rust-version` cuando se establezca el mínimo.
-- [ ] Resolver los bloqueadores de [Seguridad y preparación para producción](#seguridad-y-preparación-para-producción) o etiquetar claramente el artefacto como experimental y no apto para redes no confiables.
-- [ ] Publicar el archivo de licencia completo y confirmar los términos de redistribución.
-- [ ] Escanear dependencias, generar SBOM, registrar procedencia y hashes de artefactos, y definir el proceso de actualización y respuesta a vulnerabilidades.
-- [ ] Validar certificados, renovación, firewall de entrada/salida, operación, alertas y recuperación en un entorno de staging equivalente al de producción.
-- [ ] Publicar notas de versión con cambios incompatibles del protocolo y las revisiones exactas del cliente y `ftls-lib` compatibles.
+- [ ] Confirm that `Cargo.lock` is checked in and that `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo build --locked --release` pass in CI.
+- [ ] Pin and test the Rust version/toolchain and all actually supported targets; declare `rust-version` once the minimum is established.
+- [ ] Address the blockers in [Security and production readiness](#security-and-production-readiness), or clearly label the artifact as experimental and unsuitable for untrusted networks.
+- [ ] Publish the complete license file and confirm the redistribution terms.
+- [ ] Scan dependencies, generate an SBOM, record artifact provenance and hashes, and define the vulnerability response and dependency update processes.
+- [ ] Validate certificates, renewal, ingress/egress firewall rules, operations, alerts, and recovery in a staging environment equivalent to production.
+- [ ] Publish release notes with protocol-breaking changes and the exact compatible revisions of the client and `ftls-lib`.
 
-## Licencia y reporte de vulnerabilidades
+## License and vulnerability reporting
 
-`Cargo.toml` declara `BUSL-1.1`, pero este repositorio no contiene actualmente un archivo `LICENSE` ni especifica aquí
-los términos completos de redistribución, fecha de cambio y licencia posterior. El identificador SPDX del manifiesto no
-sustituye el texto legal: incorpora y valida los términos aplicables antes de distribuir el software.
+`Cargo.toml` declares `BUSL-1.1`, but this repository currently does not contain a `LICENSE` file or specify the
+complete redistribution terms, change date, and subsequent license here. The manifest's SPDX identifier does not
+replace the legal text: include and validate the applicable terms before distributing the software.
 
-Tampoco hay una política `SECURITY.md` ni un canal de reporte privado documentado en este repositorio. Antes de una
-publicación pública, establece un contacto para reportes de seguridad y un proceso de recepción, priorización y
-divulgación coordinada; no publiques detalles de vulnerabilidades sin coordinar una corrección.
+There is also no `SECURITY.md` policy or private reporting channel documented in this repository. Before a public
+release, establish a security contact and a process for receiving, triaging, and coordinating disclosure of reports;
+do not publish vulnerability details without coordinating a fix.
