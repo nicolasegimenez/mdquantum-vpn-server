@@ -245,16 +245,18 @@ before operating the service.
 - [ ] Confirm that `Cargo.lock` is checked in and that `cargo test --locked`, `cargo clippy --locked --all-targets -- -D warnings`, and `cargo build --locked --release` pass in CI.
 - [ ] Pin and test the Rust version/toolchain and all actually supported targets; declare `rust-version` once the minimum is established.
 - [ ] Address the blockers in [Security and production readiness](#security-and-production-readiness), or clearly label the artifact as experimental and unsuitable for untrusted networks.
-- [ ] Publish the complete license file and confirm the redistribution terms.
+- [ ] Confirm the terms in [LICENSE](LICENSE), including the `None` Additional Use Grant, the per-version Change Date, and the `GPL-2.0-or-later` Change License. Do not make production use before the applicable Change Date without separate authorization.
 - [ ] Scan dependencies, generate an SBOM, record artifact provenance and hashes, and define the vulnerability response and dependency update processes.
 - [ ] Validate certificates, renewal, ingress/egress firewall rules, operations, alerts, and recovery in a staging environment equivalent to production.
 - [ ] Publish release notes with protocol-breaking changes and the exact compatible revisions of the client and `ftls-lib`.
 
 ## License and vulnerability reporting
 
-`Cargo.toml` declares `BUSL-1.1`, but this repository currently does not contain a `LICENSE` file or specify the
-complete redistribution terms, change date, and subsequent license here. The manifest's SPDX identifier does not
-replace the legal text: include and validate the applicable terms before distributing the software.
+This project is licensed under the Business Source License 1.1 (`BUSL-1.1`); see [LICENSE](LICENSE) for the complete
+terms. Its Additional Use Grant is `None`, so production use is not granted under this license before the applicable
+Change Date. Each version changes to `GPL-2.0-or-later` on the fourth anniversary of its first publicly available
+distribution. Track that date separately for every version; any separate commercial permission must be obtained from
+the Licensor, if available.
 
 There is also no `SECURITY.md` policy or private reporting channel documented in this repository. Before a public
 release, establish a security contact and a process for receiving, triaging, and coordinating disclosure of reports;
