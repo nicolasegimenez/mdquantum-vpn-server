@@ -1,21 +1,38 @@
 [package]
-name = "nsh-app-vpn-server"
+name = "ftls-server"
 version = "0.1.0"
 edition = "2024"
-publish = false
+license = "BUSL-1.1"
 
-[workspace]
+[[bin]]
+name = "server"
+path = "src/main.rs"
 
 [dependencies]
-nsh-core = "0.5.1"
-nsh-base = "0.5.1"
-env_logger = "0.11"
+anyhow = "1"
+tun = { version = "0.8", features = ["async"] }
+serde = { version = "1", features = ["derive"] }
+postcard = "1"
+tracing = "0.1"
+tokio-util = "0.7"
+futures = "0.3"
+ftls-lib = { git = "https://github.com/Ivanko1608/freedom-tls.git" }
+tracing-subscriber = "0.3.23"
+tokio = { version = "1.52.0", features = [
+  "net",
+  "io-util",
+  "macros",
+  "rt-multi-thread",
+  "time",
+  "fs",
+] }
+tokio-rustls = "0.26.4"
+clap = { version = "4.6.1", features = ["derive"] }
+hickory-resolver = { version = "0.26.0", features = [
+  "rustls-platform-verifier",
+] }
+uuid = { version = "1.23.1", features = ["v4", "fast-rng"] }
+tracing-forest = { version = "0.3.1", features = ["full"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-nsh-platform-linux = { version = "0.5.1", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term"] }
-
-[target.'cfg(target_os = "macos")'.dependencies]
-nsh-platform-macos = { version = "0.5.1", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term"] }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-nsh-platform-windows = { version = "0.5.1", default-features = false, features = ["shader", "editor", "emoji-picker", "highlight", "math", "plot", "rich-editor", "term"] }
+[dev-dependencies]
+rcgen = "0.14.7"
